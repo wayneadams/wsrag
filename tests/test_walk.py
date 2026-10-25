@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from wsrag.config import Config, Include, Root, Scan, Storage
+from wsrag.config import Chunking, Config, Include, Root, Scan, Storage
 from wsrag.walk import scan
 
 
@@ -24,6 +24,7 @@ def _config(root: Path) -> Config:
             excludes={"t": ("project/experiments/**", "eval/**")},
         ),
         include=Include(),
+        chunking=Chunking(),
         storage=Storage(root / "index", root / "models", root / "logs"),
         raw={},
     )

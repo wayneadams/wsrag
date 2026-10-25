@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .config import ConfigError, load_config
+from .parse import ParseResult, parse_hits
 from .walk import ScanResult, scan
 
 VERSION = "0.1.0"
@@ -58,6 +59,33 @@ def _write_log(result: ScanResult, logs: Path) -> Path:
     return path
 
 
+def _write_parse_log(result: ParseResult, logs: Path) -> Path:
+    logs.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    path = logs / f"parse-{stamp}.json"
+    path.write_text(json.dumps(result.summary(), indent=2), encoding="utf-8")
+    return path
+
+
+def print_parse(result: ParseResult, show_errors: int) -> None:
+    print("parse")
+    print(f"  files         {result.files_parsed:>9,} parsed  {result.files_failed:>6,} failed")
+    print(f"  chunks        {result.chunks:>9,}")
+    print(f"  tokens        {result.tokens:>9,}")
+    categories = ", ".join(
+        f"{name}={result.chunks_by_category.get(name, 0):,}"
+        for name in sorted(result.chunks_by_category)
+    )
+    print(f"  chunks/cat    {categories or 'none'}")
+    if result.chunks_by_project:
+        top = sorted(result.chunks_by_project.items(), key=lambda kv: -kv[1])[:10]
+        print("  projects      " + ", ".join(f"{k} {v:,}" for k, v in top))
+    if result.errors:
+        print(f"  errors        {len(result.errors):,}")
+        for error in result.errors[:show_errors]:
+            print(f"    {error.rel}: {error.error}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="wsrag", description="Local workspace retrieval index")
     parser.add_argument("--version", action="version", version=f"wsrag {VERSION}")
@@ -65,6 +93,8 @@ def main(argv: list[str] | None = None) -> int:
 
     sync_parser = sub.add_parser("sync", help="scan the roots; embedding is not implemented yet")
     sync_parser.add_argument("--dry-run", action="store_true", help="scan and report without parsing or embedding")
+    sync_parser.add_argument("--parse", action="store_true", help="read and chunk every admitted file without embedding")
+    sync_parser.add_argument("--show-errors", type=int, default=10, metavar="N", help="print the first N parse errors")
     sync_parser.add_argument("--json", action="store_true", help="print the summary as JSON")
     sync_parser.add_argument("--show-pruned", action="store_true", help="print every pruned directory")
     sync_parser.add_argument("--show-paths", type=int, default=0, metavar="N", help="print the first N admitted paths per root")
@@ -92,10 +122,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"include    {config.include}")
         return 0
 
-    if not args.dry_run:
+    if not args.dry_run and not args.parse:
         print(
             "embedding and indexing are not implemented yet. Run with --dry-run "
-            "to audit the candidate set.",
+            "or --parse to audit the candidate set.",
             file=sys.stderr,
         )
         return 2
@@ -104,11 +134,25 @@ def main(argv: list[str] | None = None) -> int:
     summary = result.summary()
     log_path = _write_log(result, config.storage.logs)
 
+    parse_result = None
+    parse_log = None
+    if args.parse:
+        hits = [hit for root in result.roots for hit in root.admitted]
+        parse_result = parse_hits(hits, config.chunking)
+        parse_log = _write_parse_log(parse_result, config.storage.logs)
+
     if args.json:
-        print(json.dumps(summary, indent=2))
+        payload = {"scan": summary}
+        if parse_result is not None:
+            payload["parse"] = parse_result.summary()
+        print(json.dumps(payload, indent=2))
     else:
         print_result(result, args.show_pruned, args.show_paths)
+        if parse_result is not None:
+            print_parse(parse_result, args.show_errors)
         print(f"log             {log_path}")
+        if parse_log is not None:
+            print(f"parse log       {parse_log}")
     return 0
 
 

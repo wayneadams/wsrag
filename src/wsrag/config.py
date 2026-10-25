@@ -41,6 +41,16 @@ class Scan:
 
 
 @dataclass(frozen=True)
+class Chunking:
+    tokens: int = 512
+    overlap: int = 64
+    html_tokens: int = 700
+    notebook_cell_tokens: int = 1200
+    code_tokens: int = 900
+    notebook_outputs: bool = False
+
+
+@dataclass(frozen=True)
 class Storage:
     index: Path
     models: Path
@@ -53,6 +63,7 @@ class Config:
     roots: tuple[Root, ...]
     scan: Scan
     include: Include
+    chunking: Chunking
     storage: Storage
     raw: dict[str, Any]
 
@@ -145,11 +156,26 @@ def load_config(path: str | os.PathLike[str] | None = None) -> Config:
         universal_excludes=_strings(scan_raw.get("universal_excludes", []), "scan.universal_excludes"),
         excludes=excludes,
     )
+    chunking_raw = data.get("chunking") or {}
+    if not isinstance(chunking_raw, dict):
+        raise ConfigError("chunking must be a mapping")
+    chunking = Chunking(
+        tokens=int(chunking_raw.get("tokens", 512)),
+        overlap=int(chunking_raw.get("overlap", 64)),
+        html_tokens=int(chunking_raw.get("html_tokens", 700)),
+        notebook_cell_tokens=int(chunking_raw.get("notebook_cell_tokens", 1200)),
+        code_tokens=int(chunking_raw.get("code_tokens", 900)),
+        notebook_outputs=bool(chunking_raw.get("notebook_outputs", False)),
+    )
+    if chunking.tokens <= 0 or chunking.overlap < 0 or chunking.overlap >= chunking.tokens:
+        raise ConfigError("chunking.tokens must be positive and greater than chunking.overlap")
+
     return Config(
         path=resolved,
         roots=tuple(roots),
         scan=scan,
         include=include,
+        chunking=chunking,
         storage=storage,
         raw=data,
     )

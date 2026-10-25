@@ -86,6 +86,51 @@ def print_parse(result: ParseResult, show_errors: int) -> None:
             print(f"    {error.rel}: {error.error}")
 
 
+def _write_build_log(result, logs: Path) -> Path:
+    logs.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    path = logs / f"build-{stamp}.json"
+    path.write_text(json.dumps(result.summary(), indent=2), encoding="utf-8")
+    return path
+
+
+def print_build(result) -> None:
+    print("build")
+    print(f"  files         {result.files:>9,} indexed  {result.files_failed:>6,} failed")
+    print(f"  chunks        {result.chunks:>9,}")
+    print(f"  tokens        {result.tokens:>9,}")
+    rate = result.chunks / result.seconds if result.seconds else 0.0
+    print(f"  rate          {rate:>9.2f} chunks/s")
+    if result.errors:
+        print(f"  errors        {len(result.errors):,}")
+        for error in result.errors[:5]:
+            print(f"    {error['path']}: {error['error']}")
+
+
+def print_sync(result) -> None:
+    print("sync")
+    print(
+        f"  files         new={result.new:,} changed={result.changed:,} "
+        f"unchanged={result.unchanged:,} renamed={result.renamed:,} deleted={result.deleted:,} "
+        f"failed={result.failed:,}"
+    )
+    print(f"  chunks        +{result.chunks_added:,}  -{result.chunks_deleted:,}")
+    rate = result.chunks_added / result.seconds if result.seconds else 0.0
+    print(f"  rate          {rate:>9.2f} chunks/s")
+    if result.errors:
+        print(f"  errors        {len(result.errors):,}")
+        for error in result.errors[:5]:
+            print(f"    {error['path']}: {error['error']}")
+
+
+def _write_sync_log(result, logs: Path) -> Path:
+    logs.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    path = logs / f"sync-{stamp}.json"
+    path.write_text(json.dumps(result.summary(), indent=2), encoding="utf-8")
+    return path
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="wsrag", description="Local workspace retrieval index")
     parser.add_argument("--version", action="version", version=f"wsrag {VERSION}")
@@ -94,6 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     sync_parser = sub.add_parser("sync", help="scan the roots; embedding is not implemented yet")
     sync_parser.add_argument("--dry-run", action="store_true", help="scan and report without parsing or embedding")
     sync_parser.add_argument("--parse", action="store_true", help="read and chunk every admitted file without embedding")
+    sync_parser.add_argument("--rebuild", action="store_true", help="drop the index and rebuild from scratch")
     sync_parser.add_argument("--show-errors", type=int, default=10, metavar="N", help="print the first N parse errors")
     sync_parser.add_argument("--json", action="store_true", help="print the summary as JSON")
     sync_parser.add_argument("--show-pruned", action="store_true", help="print every pruned directory")
@@ -122,22 +168,36 @@ def main(argv: list[str] | None = None) -> int:
         print(f"include    {config.include}")
         return 0
 
-    if not args.dry_run and not args.parse:
-        print(
-            "embedding and indexing are not implemented yet. Run with --dry-run "
-            "or --parse to audit the candidate set.",
-            file=sys.stderr,
-        )
-        return 2
-
     result = scan(config, args.root)
     summary = result.summary()
     log_path = _write_log(result, config.storage.logs)
+    hits = [hit for root in result.roots for hit in root.admitted]
+
+    if not args.dry_run and not args.parse:
+        from .embed import FastEmbedder
+        from .sync import run_sync
+
+        embedder = FastEmbedder(
+            model_name=config.embedding.model,
+            dim=config.embedding.dim,
+            cache_dir=config.storage.models,
+            batch=config.embedding.batch,
+            threads=config.embedding.threads,
+        )
+        sync_stats = run_sync(config, hits, embedder, rebuild=args.rebuild)
+        sync_log = _write_sync_log(sync_stats, config.storage.logs)
+        if args.json:
+            print(json.dumps({"scan": summary, "sync": sync_stats.summary()}, indent=2))
+        else:
+            print_result(result, args.show_pruned, args.show_paths)
+            print_sync(sync_stats)
+            print(f"log             {log_path}")
+            print(f"sync log        {sync_log}")
+        return 0
 
     parse_result = None
     parse_log = None
     if args.parse:
-        hits = [hit for root in result.roots for hit in root.admitted]
         parse_result = parse_hits(hits, config.chunking)
         parse_log = _write_parse_log(parse_result, config.storage.logs)
 

@@ -7,6 +7,7 @@ from pathlib import Path
 import nbformat
 from bs4 import BeautifulSoup
 from docx import Document
+from ebooklib import ITEM_DOCUMENT, epub
 from pypdf import PdfReader
 
 from .config import Chunking
@@ -264,6 +265,15 @@ def _docx_blocks(path: Path) -> list[Block]:
     return blocks
 
 
+def _epub_blocks(path: Path) -> list[Block]:
+    book = epub.read_epub(str(path))
+    blocks: list[Block] = []
+    for item in book.get_items_of_type(ITEM_DOCUMENT):
+        html = item.get_content().decode("utf-8", errors="replace")
+        blocks.extend(_html_blocks(html))
+    return blocks
+
+
 def _code_blocks(text: str, suffix: str) -> list[Block]:
     lines = text.splitlines()
     pattern = CODE_START.get(suffix)
@@ -303,6 +313,52 @@ def _code_blocks(text: str, suffix: str) -> list[Block]:
             Block(body, start_line=begin + 1, end_line=end, symbol=symbol[:140], heading=symbol[:140])
         )
     return blocks
+
+
+def _pack_code_blocks(blocks: list[Block], max_tokens: int, overlap: int) -> list[Chunk]:
+    chunks: list[Chunk] = []
+    current: list[Block] = []
+    current_tokens = 0
+
+    def flush() -> None:
+        nonlocal current, current_tokens
+        if not current:
+            return
+        text = "\n\n".join(block.text for block in current).strip()
+        if text:
+            first, last = current[0], current[-1]
+            for piece in windows(text, max_tokens, overlap):
+                body = piece.strip()
+                if body:
+                    chunks.append(
+                        Chunk(
+                            text=body,
+                            heading=first.heading,
+                            start_line=first.start_line,
+                            end_line=last.end_line,
+                            symbol=first.symbol,
+                            token_count=count_tokens(body),
+                        )
+                    )
+        current = []
+        current_tokens = 0
+
+    for block in blocks:
+        block_tokens = count_tokens(block.text)
+        if block.symbol == "" and current:
+            flush()
+        if block_tokens > max_tokens:
+            flush()
+            chunks.extend(_emit(block, max_tokens, overlap))
+            continue
+        if current and current_tokens + block_tokens > max_tokens:
+            flush()
+        current.append(block)
+        current_tokens += block_tokens
+        if block.symbol == "":
+            flush()
+    flush()
+    return chunks
 
 
 def _emit(block: Block, max_tokens: int, overlap: int) -> list[Chunk]:
@@ -346,8 +402,11 @@ def read_file(path: Path, category: str, chunking: Chunking) -> list[Chunk]:
         if suffix == ".docx":
             blocks = _docx_blocks(path)
             return [c for b in blocks for c in _emit(b, chunking.tokens, chunking.overlap)]
+        if suffix == ".epub":
+            blocks = _epub_blocks(path)
+            return [c for b in blocks for c in _emit(b, chunking.html_tokens, chunking.overlap)]
         raise UnsupportedFormat(f"office format not implemented: {suffix}")
     if category == "source":
         blocks = _code_blocks(_read_text(path), suffix)
-        return [c for b in blocks for c in _emit(b, chunking.code_tokens, 64)]
+        return _pack_code_blocks(blocks, chunking.code_tokens, 64)
     raise UnsupportedFormat(f"category not implemented: {category}")

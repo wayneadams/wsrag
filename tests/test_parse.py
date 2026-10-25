@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from wsrag.config import Chunking, Config, Include, Root, Scan, Storage
+from wsrag.config import Chunking, Config, Embedding, Include, Root, Scan, Storage
 from wsrag.parse import parse_hits
 from wsrag.walk import scan
 
@@ -14,6 +14,7 @@ def test_parse_hits_counts_chunks_and_tokens(tmp_path: Path):
         scan=Scan(max_file_mb=10, keep_dotdirs=(), universal_excludes=(), excludes={"t": ()}),
         include=Include(),
         chunking=Chunking(),
+        embedding=Embedding(),
         storage=Storage(tmp_path / "index", tmp_path / "models", tmp_path / "logs"),
         raw={},
     )

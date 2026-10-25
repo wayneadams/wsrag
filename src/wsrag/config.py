@@ -51,6 +51,14 @@ class Chunking:
 
 
 @dataclass(frozen=True)
+class Embedding:
+    model: str = "jinaai/jina-embeddings-v2-base-en"
+    dim: int = 768
+    batch: int = 32
+    threads: int = 64
+
+
+@dataclass(frozen=True)
 class Storage:
     index: Path
     models: Path
@@ -64,6 +72,7 @@ class Config:
     scan: Scan
     include: Include
     chunking: Chunking
+    embedding: Embedding
     storage: Storage
     raw: dict[str, Any]
 
@@ -170,12 +179,25 @@ def load_config(path: str | os.PathLike[str] | None = None) -> Config:
     if chunking.tokens <= 0 or chunking.overlap < 0 or chunking.overlap >= chunking.tokens:
         raise ConfigError("chunking.tokens must be positive and greater than chunking.overlap")
 
+    embedding_raw = data.get("embedding") or {}
+    if not isinstance(embedding_raw, dict):
+        raise ConfigError("embedding must be a mapping")
+    embedding = Embedding(
+        model=str(embedding_raw.get("model", Embedding.model)),
+        dim=int(embedding_raw.get("dim", Embedding.dim)),
+        batch=int(embedding_raw.get("batch", Embedding.batch)),
+        threads=int(embedding_raw.get("threads", Embedding.threads)),
+    )
+    if embedding.dim <= 0 or embedding.batch <= 0 or embedding.threads <= 0:
+        raise ConfigError("embedding dim, batch, and threads must be positive")
+
     return Config(
         path=resolved,
         roots=tuple(roots),
         scan=scan,
         include=include,
         chunking=chunking,
+        embedding=embedding,
         storage=storage,
         raw=data,
     )

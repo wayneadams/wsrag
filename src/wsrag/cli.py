@@ -196,6 +196,11 @@ def cmd_compact(config) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, OSError):
+            pass
     parser = argparse.ArgumentParser(prog="wsrag", description="Local workspace retrieval index")
     parser.add_argument("--version", action="version", version=f"wsrag {VERSION}")
     sub = parser.add_subparsers(dest="command", required=True)

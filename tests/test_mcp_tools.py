@@ -1,0 +1,105 @@
+import hashlib
+import os
+import sys
+from pathlib import Path
+
+import anyio
+import numpy as np
+import pytest
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+from wsrag.build import build
+from wsrag.config import Chunking, Config, Embedding, Include, Rerank, Root, Scan, Search, Storage
+from wsrag.mcp_server import Tools
+from wsrag.walk import scan
+
+
+class FakeEmbedder:
+    model_id = "fake-embedder"
+    dim = 8
+
+    def _vector(self, text: str) -> np.ndarray:
+        raw = hashlib.sha256(text.encode("utf-8")).digest()[: self.dim]
+        vector = np.frombuffer(raw, dtype=np.uint8).astype(np.float32) - 127.5
+        norm = float(np.linalg.norm(vector))
+        return vector / norm if norm else vector
+
+    def embed_documents(self, texts: list[str]) -> list[np.ndarray]:
+        return [self._vector(text) for text in texts]
+
+    def embed_query(self, text: str) -> np.ndarray:
+        return self._vector(text)
+
+
+def _config(root: Path) -> Config:
+    return Config(
+        path=root / "config.yaml",
+        roots=(Root("t", root),),
+        scan=Scan(max_file_mb=10, keep_dotdirs=(), universal_excludes=(), excludes={"t": ()}),
+        include=Include(),
+        chunking=Chunking(),
+        embedding=Embedding(model="fake-embedder", dim=8),
+        rerank=Rerank(enabled=False),
+        search=Search(),
+        storage=Storage(root / "index", root / "models", root / "logs"),
+        raw={},
+    )
+
+
+def _tools(root: Path) -> Tools:
+    (root / "a.md").write_text("# A\nzebracorn prose\n", encoding="utf-8")
+    (root / "b.py").write_text("zebracorn = 1\n", encoding="utf-8")
+    config = _config(root)
+    hits = [hit for scanned in scan(config).roots for hit in scanned.admitted]
+    build(config, hits, FakeEmbedder(), rebuild=True)
+    return Tools(config, FakeEmbedder())
+
+
+def test_tools_search_list_get_stats(tmp_path: Path):
+    tools = _tools(tmp_path)
+    result = tools.search("zebracorn", limit=5)
+    assert result["matches"]
+    assert {match["rel"] for match in result["matches"]} >= {"a.md"}
+
+    listed = tools.list_documents(kind="source")
+    assert {document["rel"] for document in listed["documents"]} == {"b.py"}
+
+    document = tools.get_document("a.md")
+    assert document["preview"].startswith("# A")
+    assert document["truncated"] is False
+
+    stats = tools.stats()
+    assert stats["documents"] == 2
+    assert stats["chunks"] >= 2
+    assert stats["model_id"] == "fake-embedder"
+
+
+def test_get_document_rejects_outside_paths(tmp_path: Path):
+    tools = _tools(tmp_path)
+    outside = tmp_path.parent / "outside.md"
+    outside.write_text("secret", encoding="utf-8")
+    with pytest.raises(ValueError):
+        tools.get_document(str(outside))
+    with pytest.raises(FileNotFoundError):
+        tools.get_document("missing.md")
+
+
+def test_stdio_handshake_lists_tools(tmp_path: Path):
+    async def handshake():
+        params = StdioServerParameters(
+            command=sys.executable,
+            args=["-m", "wsrag.mcp_server"],
+            env={**os.environ, "RAG_CONFIG": str(tmp_path / "missing.yaml")},
+        )
+        with anyio.fail_after(30):
+            async with (
+                stdio_client(params) as (read, write),
+                ClientSession(read, write) as session,
+            ):
+                await session.initialize()
+                listed = await session.list_tools()
+                return {tool.name for tool in listed.tools}
+
+    names = anyio.run(handshake)
+    assert {"rag_search", "rag_list_documents", "rag_get_document", "rag_stats"} <= names

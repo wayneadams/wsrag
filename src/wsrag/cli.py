@@ -150,6 +150,16 @@ def main(argv: list[str] | None = None) -> int:
     config_parser = sub.add_parser("config", help="show the resolved configuration")
     config_parser.add_argument("--config", default=None, help="path to config.yaml")
 
+    search_parser = sub.add_parser("search", help="query the local index")
+    search_parser.add_argument("query")
+    search_parser.add_argument("--limit", type=int, default=None)
+    search_parser.add_argument("--scope", default=None, help="root name, e.g. workspace")
+    search_parser.add_argument("--kind", default=None, help="category, e.g. source or markdown")
+    search_parser.add_argument("--path-prefix", default=None, help="relative path prefix")
+    search_parser.add_argument("--no-rerank", action="store_true")
+    search_parser.add_argument("--json", action="store_true")
+    search_parser.add_argument("--config", default=None, help="path to config.yaml")
+
     args = parser.parse_args(argv)
 
     try:
@@ -166,6 +176,45 @@ def main(argv: list[str] | None = None) -> int:
         print(f"models     {config.storage.models}")
         print(f"logs       {config.storage.logs}")
         print(f"include    {config.include}")
+        return 0
+
+    if args.command == "search":
+        from .embed import FastEmbedder
+        from .search import SearchEngine
+
+        embedder = FastEmbedder(
+            model_name=config.embedding.model,
+            dim=config.embedding.dim,
+            cache_dir=config.storage.models,
+            batch=config.embedding.batch,
+            threads=config.embedding.threads,
+        )
+        engine = SearchEngine(config, embedder)
+        result = engine.search(
+            args.query,
+            limit=args.limit,
+            scope=args.scope,
+            kind=args.kind,
+            path_prefix=args.path_prefix,
+            rerank=False if args.no_rerank else None,
+        )
+        if args.json:
+            print(json.dumps(result.as_dict(), indent=2))
+        else:
+            print(
+                f"{len(result.matches)} matches in {result.took_ms} ms "
+                f"(reranked={result.reranked}, truncated={result.truncated})"
+            )
+            for match in result.matches:
+                location = match.get("rel", "")
+                if match.get("heading"):
+                    location += f"  [{match['heading']}]"
+                if match.get("page"):
+                    location += f"  p.{match['page']}"
+                if match.get("start_line"):
+                    location += f"  L{match['start_line']}"
+                print(f"\n{match['score']:.4f}  {location}")
+                print(match["text"][:400].replace("\n", " "))
         return 0
 
     result = scan(config, args.root)

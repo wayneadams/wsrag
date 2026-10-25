@@ -13,6 +13,7 @@ dependencies = [
   "ebooklib>=0.18",
   "fastembed>=0.9",
   "lancedb>=0.40",
+  "mcp>=1.17,<2",
   "lxml>=5.2",
   "nbformat>=5.10",
   "pyarrow>=17",

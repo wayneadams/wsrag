@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from wsrag.config import Chunking, Config, Embedding, Include, Root, Scan, Storage
+from wsrag.config import Chunking, Config, Embedding, Include, Rerank, Root, Scan, Search, Storage
 from wsrag.store import Store
 from wsrag.sync import SyncBusy, run_sync, sync_lock
 from wsrag.walk import scan
@@ -39,6 +39,8 @@ def _config(root: Path) -> Config:
         include=Include(),
         chunking=Chunking(),
         embedding=Embedding(model="fake-embedder", dim=8),
+        rerank=Rerank(),
+        search=Search(),
         storage=Storage(root / "index", root / "models", root / "logs"),
         raw={},
     )

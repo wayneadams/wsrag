@@ -59,6 +59,22 @@ class Embedding:
 
 
 @dataclass(frozen=True)
+class Rerank:
+    enabled: bool = True
+    model: str = "jinaai/jina-reranker-v1-turbo-en"
+    candidates: int = 40
+
+
+@dataclass(frozen=True)
+class Search:
+    dense_k: int = 100
+    fts_k: int = 100
+    rrf_k: int = 60
+    limit: int = 8
+    payload_bytes: int = 18000
+
+
+@dataclass(frozen=True)
 class Storage:
     index: Path
     models: Path
@@ -73,6 +89,8 @@ class Config:
     include: Include
     chunking: Chunking
     embedding: Embedding
+    rerank: Rerank
+    search: Search
     storage: Storage
     raw: dict[str, Any]
 
@@ -191,6 +209,30 @@ def load_config(path: str | os.PathLike[str] | None = None) -> Config:
     if embedding.dim <= 0 or embedding.batch <= 0 or embedding.threads <= 0:
         raise ConfigError("embedding dim, batch, and threads must be positive")
 
+    rerank_raw = data.get("rerank") or {}
+    if not isinstance(rerank_raw, dict):
+        raise ConfigError("rerank must be a mapping")
+    rerank = Rerank(
+        enabled=bool(rerank_raw.get("enabled", True)),
+        model=str(rerank_raw.get("model", Rerank.model)),
+        candidates=int(rerank_raw.get("candidates", Rerank.candidates)),
+    )
+    if rerank.candidates <= 0:
+        raise ConfigError("rerank.candidates must be positive")
+
+    search_raw = data.get("search") or {}
+    if not isinstance(search_raw, dict):
+        raise ConfigError("search must be a mapping")
+    search = Search(
+        dense_k=int(search_raw.get("dense_k", Search.dense_k)),
+        fts_k=int(search_raw.get("fts_k", Search.fts_k)),
+        rrf_k=int(search_raw.get("rrf_k", Search.rrf_k)),
+        limit=int(search_raw.get("limit", Search.limit)),
+        payload_bytes=int(search_raw.get("payload_bytes", Search.payload_bytes)),
+    )
+    if min(search.dense_k, search.fts_k, search.rrf_k, search.limit, search.payload_bytes) <= 0:
+        raise ConfigError("search values must be positive")
+
     return Config(
         path=resolved,
         roots=tuple(roots),
@@ -198,6 +240,8 @@ def load_config(path: str | os.PathLike[str] | None = None) -> Config:
         include=include,
         chunking=chunking,
         embedding=embedding,
+        rerank=rerank,
+        search=search,
         storage=storage,
         raw=data,
     )

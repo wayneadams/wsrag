@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from wsrag.config import Chunking, Config, Embedding, Include, Root, Scan, Storage
+from wsrag.config import Chunking, Config, Embedding, Include, Rerank, Root, Scan, Search, Storage
 from wsrag.walk import scan
 
 
@@ -26,6 +26,8 @@ def _config(root: Path) -> Config:
         include=Include(),
         chunking=Chunking(),
         embedding=Embedding(),
+        rerank=Rerank(),
+        search=Search(),
         storage=Storage(root / "index", root / "models", root / "logs"),
         raw={},
     )

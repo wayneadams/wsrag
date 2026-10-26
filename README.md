@@ -6,11 +6,11 @@ This is a machine-local tool. It is not packaged for distribution.
 
 ## Current state
 
-- 17,926 documents and 173,640 chunks across both roots.
-- 812 MB on disk after compaction.
+- 18,588 documents and 183,699 chunks across both roots.
+- 713 MB on disk after compaction.
 - Embeddings: `jinaai/jina-embeddings-v2-base-en`, 768 dimensions, FastEmbed ONNX on CPU.
 - Reranker: `BAAI/bge-reranker-base`, top 50 candidates.
-- Evaluation: 50 frozen questions, hit@1 0.780, hit@5 1.000, MRR 0.856, phrase@5 0.780. The gate is hit@5 ≥ 0.90 and MRR ≥ 0.85.
+- Evaluation: 50 frozen questions, hit@1 0.800, hit@5 1.000, MRR 0.874, phrase@5 0.780. The gate is hit@5 ≥ 0.90 and MRR ≥ 0.85.
 
 ## Layout
 

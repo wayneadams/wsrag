@@ -5,7 +5,7 @@ import numpy as np
 
 from wsrag.build import build
 from wsrag.config import Chunking, Config, Embedding, Include, Rerank, Root, Scan, Search, Storage
-from wsrag.store import Store, read_meta
+from wsrag.store import Store, read_meta, repair_documents
 from wsrag.walk import scan
 
 
@@ -75,3 +75,19 @@ def test_rebuild_drops_previous_rows(tmp_path: Path):
     second = Store.open(config, 8, "fake-embedder").counts()
     assert second["documents"] == 1
     assert first["documents"] == 1
+
+
+def test_repair_documents_from_chunks(tmp_path: Path):
+    (tmp_path / "a.md").write_text("# A\ntext here\n", encoding="utf-8")
+    config = _config(tmp_path)
+    hits = [hit for root in scan(config).roots for hit in root.admitted]
+    build(config, hits, FakeEmbedder(), rebuild=True)
+
+    store = Store.open(config, 8, "fake-embedder")
+    store.documents.delete("doc_id != ''")
+    assert store.documents.count_rows() == 0
+
+    repaired = repair_documents(config)
+    assert repaired == 1
+    store = Store.open(config, 8, "fake-embedder")
+    assert store.documents.count_rows() == 1

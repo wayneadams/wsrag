@@ -3,6 +3,7 @@ from __future__ import annotations
 import warnings
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 
 import lancedb
 import pyarrow as pa
@@ -136,3 +137,59 @@ class Store:
             "chunks": self.chunks.count_rows(),
             "documents": self.documents.count_rows(),
         }
+
+
+def repair_documents(config: Config) -> int:
+    """Rebuild document rows from existing chunks after an interrupted build."""
+    index = config.storage.index
+    if not index.exists():
+        return 0
+    db = lancedb.connect(str(index))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        names = set(db.table_names())
+    if "chunks" not in names:
+        return 0
+    meta = read_meta(db)
+    store = Store.open(config, int(meta["dim"]), meta["model_id"])
+    table = store.chunks.to_arrow().select(
+        ["doc_id", "root", "path", "rel", "category", "content_hash"]
+    )
+    groups: dict[str, list[dict]] = {}
+    for row in table.to_pylist():
+        groups.setdefault(row["doc_id"], []).append(row)
+
+    now = datetime.now(UTC).isoformat()
+    documents: list[dict] = []
+    for doc_id, items in groups.items():
+        first = items[0]
+        path = Path(first["path"])
+        try:
+            stat = path.stat()
+        except OSError:
+            store.chunks.delete("doc_id = '" + doc_id.replace("'", "''") + "'")
+            continue
+        documents.append(
+            {
+                "doc_id": doc_id,
+                "root": first["root"],
+                "path": first["path"],
+                "rel": first["rel"],
+                "category": first["category"],
+                "size": stat.st_size,
+                "mtime": stat.st_mtime,
+                "content_hash": first["content_hash"],
+                "status": "indexed",
+                "chunks": len(items),
+                "indexed_at": now,
+                "error": None,
+            }
+        )
+
+    for start in range(0, len(documents), 1000):
+        batch = documents[start:start + 1000]
+        merge = store.documents.merge_insert("doc_id")
+        merge.when_matched_update_all()
+        merge.when_not_matched_insert_all()
+        merge.execute(batch)
+    return len(documents)

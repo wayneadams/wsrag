@@ -225,6 +225,9 @@ def main(argv: list[str] | None = None) -> int:
     compact_parser = sub.add_parser("compact", help="compact the LanceDB tables")
     compact_parser.add_argument("--config", default=None, help="path to config.yaml")
 
+    repair_parser = sub.add_parser("repair", help="rebuild document rows from existing chunks")
+    repair_parser.add_argument("--config", default=None, help="path to config.yaml")
+
     search_parser = sub.add_parser("search", help="query the local index")
     search_parser.add_argument("query")
     search_parser.add_argument("--limit", type=int, default=None)
@@ -264,6 +267,14 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_status(config)
     if args.command == "compact":
         return cmd_compact(config)
+    if args.command == "repair":
+        from .store import repair_documents
+        from .sync import sync_lock
+
+        with sync_lock(config.storage.index):
+            count = repair_documents(config)
+        print(f"repaired {count:,} document rows")
+        return 0
 
     if args.command == "search":
         from .embed import FastEmbedder

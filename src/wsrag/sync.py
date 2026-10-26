@@ -110,6 +110,15 @@ def _doc_row(hit: FileHit, content_hash: str, mtime: float, status: str, chunks:
     }
 
 
+def _merge_docs(store: Store, rows: list[dict]) -> None:
+    for start in range(0, len(rows), 1000):
+        batch = rows[start:start + 1000]
+        merge = store.documents.merge_insert("doc_id")
+        merge.when_matched_update_all()
+        merge.when_not_matched_insert_all()
+        merge.execute(batch)
+
+
 def _chunk_rows(hit: FileHit, doc_id: str, content_hash: str, chunks, vectors, model_id: str) -> list[dict]:
     rows = []
     for index, (chunk, vector) in enumerate(zip(chunks, vectors)):
@@ -294,13 +303,14 @@ def run_sync(config: Config, hits: list[FileHit], embedder, rebuild: bool = Fals
                 stats.changed += 1
             else:
                 stats.new += 1
+            processed = stats.new + stats.changed + stats.failed
+            if processed % 500 == 0:
+                print(f"progress {processed:,} files  {stats.chunks_added:,} chunks", flush=True)
+            if len(pending_docs) >= 200:
+                _merge_docs(store, pending_docs)
+                pending_docs.clear()
 
-        for start in range(0, len(pending_docs), 1000):
-            batch = pending_docs[start:start + 1000]
-            merge = store.documents.merge_insert("doc_id")
-            merge.when_matched_update_all()
-            merge.when_not_matched_insert_all()
-            merge.execute(batch)
+        _merge_docs(store, pending_docs)
 
         if stats.chunks_added or stats.chunks_deleted or stats.renamed:
             store.finish()

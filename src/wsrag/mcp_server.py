@@ -26,6 +26,21 @@ class Tools:
         self.embedder = embedder
         self.engine = engine or SearchEngine(config, embedder)
         self.store = self.engine.store
+        self._version_hint = config.storage.index / "chunks.lance" / "_versions" / "latest_version_hint.json"
+        self._version_mtime = self._mtime()
+
+    def _mtime(self) -> int:
+        try:
+            return self._version_hint.stat().st_mtime_ns
+        except OSError:
+            return 0
+
+    def _refresh(self) -> None:
+        mtime = self._mtime()
+        if mtime and mtime != self._version_mtime:
+            self.engine = SearchEngine(self.config, self.embedder)
+            self.store = self.engine.store
+            self._version_mtime = mtime
 
     def search(
         self,
@@ -36,6 +51,7 @@ class Tools:
         path_prefix: str | None = None,
         rerank: bool = True,
     ) -> dict:
+        self._refresh()
         limit = max(1, min(int(limit), MAX_LIMIT))
         result = self.engine.search(
             query,
@@ -54,6 +70,7 @@ class Tools:
         limit: int = 50,
         offset: int = 0,
     ) -> dict:
+        self._refresh()
         limit = max(1, min(int(limit), 200))
         offset = max(0, int(offset))
         rows = self.store.documents.to_arrow().to_pylist()
@@ -87,6 +104,7 @@ class Tools:
         return None
 
     def get_document(self, path: str, max_bytes: int = 4000) -> dict:
+        self._refresh()
         max_bytes = max(100, min(int(max_bytes), MAX_BYTES))
         raw = Path(path)
         row: dict | None = None
@@ -137,6 +155,7 @@ class Tools:
         return payload
 
     def stats(self) -> dict:
+        self._refresh()
         counts = self.store.counts()
         meta = read_meta(self.store.db)
         size = sum(

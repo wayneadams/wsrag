@@ -12,6 +12,7 @@ from mcp.client.stdio import stdio_client
 from wsrag.build import build
 from wsrag.config import Chunking, Config, Embedding, Include, Rerank, Root, Scan, Search, Storage
 from wsrag.mcp_server import Tools
+from wsrag.sync import run_sync
 from wsrag.walk import scan
 
 
@@ -103,3 +104,11 @@ def test_stdio_handshake_lists_tools(tmp_path: Path):
 
     names = anyio.run(handshake)
     assert {"rag_search", "rag_list_documents", "rag_get_document", "rag_stats"} <= names
+
+
+def test_tools_refresh_after_sync(tmp_path: Path):
+    tools = _tools(tmp_path)
+    (tmp_path / "c.md").write_text("# C\nquokkaport relay\n", encoding="utf-8")
+    run_sync(tools.config, [hit for scanned in scan(tools.config).roots for hit in scanned.admitted], FakeEmbedder())
+    result = tools.search("quokkaport")
+    assert any(match["rel"] == "c.md" for match in result["matches"])

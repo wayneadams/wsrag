@@ -104,3 +104,14 @@ def test_lock_blocks_second_sync(tmp_path: Path):
     config = _config(tmp_path)
     with sync_lock(config.storage.index), pytest.raises(SyncBusy):
         run_sync(config, _hits(config), CountingEmbedder())
+
+
+def test_empty_file_is_stable(tmp_path: Path):
+    (tmp_path / "empty.md").write_text("", encoding="utf-8")
+    config = _config(tmp_path)
+    embedder = CountingEmbedder()
+    first = run_sync(config, _hits(config), embedder)
+    assert first.new == 1
+    second = run_sync(config, _hits(config), embedder)
+    assert second.unchanged == 1
+    assert second.changed == 0

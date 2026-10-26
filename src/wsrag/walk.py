@@ -170,6 +170,12 @@ def scan(config: Config, root_names: list[str] | None = None) -> ScanResult:
                 if reparse:
                     rr.skipped["reparse"] += 1
                     continue
+                rule = rule_for(erel, patterns)
+                if rule is not None:
+                    rr.skipped["rule"] += 1
+                    rr.rule_hits[rule] += 1
+                    rr.pruned.append({"rel": erel, "reason": rule})
+                    continue
                 if is_secret_name(entry.name) and not config.include.secrets:
                     rr.skipped["secret"] += 1
                     continue

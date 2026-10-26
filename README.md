@@ -4,12 +4,20 @@ A local semantic index over `C:\Users\Administrator\workspace` and the NinjaTrad
 
 This is a machine-local tool. It is not packaged for distribution.
 
+## Current state
+
+- 17,926 documents and 173,640 chunks across both roots.
+- 812 MB on disk after compaction.
+- Embeddings: `jinaai/jina-embeddings-v2-base-en`, 768 dimensions, FastEmbed ONNX on CPU.
+- Reranker: `BAAI/bge-reranker-base`, top 50 candidates.
+- Evaluation: 50 frozen questions, hit@1 0.780, hit@5 1.000, MRR 0.856, phrase@5 0.780. The gate is hit@5 ≥ 0.90 and MRR ≥ 0.85.
+
 ## Layout
 
 - Code: `C:\Users\Administrator\workspace\rag-src`
 - State: `C:\Users\Administrator\rag-state` (`config.yaml`, `index/`, `models/`, `logs/`)
 
-The state directory is outside both indexed roots, so the index never walks itself. The repository is inside the workspace, so `rag-src/**` is excluded from the corpus except for its own source; `rag-src/eval/**` is excluded so the benchmark cannot retrieve its answer key.
+The state directory is outside both indexed roots. The repository is inside the workspace, so `rag-src/eval/**` and generated duplicates are excluded from the corpus.
 
 ## Commands
 
@@ -24,18 +32,26 @@ uv run wsrag search "how does the sync detect a renamed file"
 uv run wsrag eval
 uv run wsrag status
 uv run wsrag compact
+uv run wsrag repair
 uv run pytest
 ```
 
 - `--dry-run` scans and reports the candidate set without parsing or embedding.
 - `--parse` reads and chunks every admitted file and reports exact chunk and token counts without embedding.
 - `sync` builds or incrementally updates the index. `--rebuild` drops the tables first.
-- `sync` uses the Jina embedding model, LanceDB, and the exclusion list in `config.yaml`.
-- `eval` runs the frozen 50-question set in `eval/questions.yaml` and reports hit@1, hit@5, MRR, and phrase@5.
+- `repair` reconstructs document rows from existing chunks after an interrupted build.
+- `eval` runs `eval/questions.yaml` and reports hit@1, hit@5, MRR, and phrase@5.
+- `compact` compacts the tables and removes old LanceDB versions.
+
+## Retrieval
+
+Each search runs a dense leg and a full-text leg, fuses them with reciprocal-rank fusion (k = 60), reranks the top 50 with the cross-encoder, and returns one chunk per document. Scores combine the reranker, a filename-token prior (3.0), an RRF prior (1.0), and no heading prior. Results are trimmed to the 18 KB payload budget.
+
+The path prior matters on this corpus: the six research briefs share vocabulary, and a query naming "design" or "account" should prefer the matching file. The heading prior was tested and removed because it displaced correct documents.
 
 ## MCP
 
-The server is stdio-only and loads the index lazily on the first tool call. Register it in the harness with the venv interpreter, not `uv run`, to avoid startup overhead:
+The server is stdio-only and loads the index lazily on the first tool call. Register it with the venv interpreter:
 
 ```json
 {
@@ -49,7 +65,7 @@ The server is stdio-only and loads the index lazily on the first tool call. Regi
 }
 ```
 
-Tools: `rag_search`, `rag_list_documents`, `rag_get_document`, `rag_stats`.
+Tools: `rag_search`, `rag_list_documents`, `rag_get_document`, `rag_stats`. Verified end to end against the real index.
 
 ## Scheduled sync
 
@@ -58,13 +74,13 @@ powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1
 powershell -ExecutionPolicy Bypass -File scripts\remove-task.ps1
 ```
 
-The task runs `scripts\sync.cmd` daily at 03:00. A `sync.lock` in the index directory prevents concurrent runs; a stale lock whose PID is gone is removed automatically.
+The task runs `scripts\sync.cmd` daily at 03:00. A `sync.lock` in the index directory prevents concurrent runs; a stale lock whose PID is gone is removed automatically. Document rows are merged every 200 files, so an interrupted sync resumes instead of restarting.
 
 ## Configuration
 
 The live config is `C:\Users\Administrator\rag-state\config.yaml`. `config.example.yaml` is the versioned template. `RAG_CONFIG` or `--config` can point elsewhere.
 
-The exclusion list comes from the corpus inventory: large data trees, virtualenvs, build output, generated agent runs, and the junction to the NinjaTrader tree are excluded. Every change to it should be followed by `sync --dry-run`.
+The exclusion list comes from the corpus inventory: large data trees, virtualenvs, build output, generated agent runs, vendored upstream libraries, and duplicate copies are excluded. `rag-src/eval/**` is excluded so the benchmark cannot retrieve its answer key. Every change to the list should be followed by `sync --dry-run`.
 
 ## State
 

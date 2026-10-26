@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass
 
@@ -8,6 +9,13 @@ from fastembed.rerank.cross_encoder import TextCrossEncoder
 
 from .config import Config
 from .store import Store
+
+STOPWORDS = {
+    "what", "which", "how", "does", "did", "the", "for", "with", "from", "into",
+    "that", "this", "are", "was", "were", "has", "have", "been", "and", "not",
+    "instead", "about", "after", "before", "when", "where", "why", "who", "its",
+    "their", "your", "you", "use", "used", "using", "one", "two", "can", "should",
+}
 
 MATCH_FIELDS = (
     "node_id", "doc_id", "root", "path", "rel", "category", "heading", "symbol",
@@ -88,6 +96,26 @@ class SearchEngine:
         return [rows[node_id] for node_id in ordered]
 
     @staticmethod
+    def _path_overlap(query: str, rel: str) -> int:
+        tokens = {token for token in re.findall(r"[a-z0-9]{3,}", query.lower()) if token not in STOPWORDS}
+        rel_lower = rel.lower()
+        return sum(1 for token in tokens if token in rel_lower)
+
+    @staticmethod
+    def _diversify(matches: list[dict], limit: int, per_doc: int) -> list[dict]:
+        counts: dict[str, int] = {}
+        out: list[dict] = []
+        for match in matches:
+            doc_id = match["doc_id"]
+            if counts.get(doc_id, 0) >= per_doc:
+                continue
+            counts[doc_id] = counts.get(doc_id, 0) + 1
+            out.append(match)
+            if len(out) >= limit:
+                break
+        return out
+
+    @staticmethod
     def _match(row: dict, score: float) -> dict:
         match = {field: row[field] for field in MATCH_FIELDS if field in row}
         match["score"] = round(float(score), 6)
@@ -123,6 +151,11 @@ class SearchEngine:
             fts = []
 
         fused = self._rrf([dense, fts], self.config.search.rrf_k)
+        rrf_strength = {
+            row["node_id"]: 1.0 / (self.config.search.rrf_k + rank + 1)
+            for rank, row in enumerate(fused)
+        }
+        max_rrf = max(rrf_strength.values(), default=1.0)
         use_rerank = self.config.rerank.enabled if rerank is None else rerank
         reranked = False
         if use_rerank and fused:
@@ -133,11 +166,24 @@ class SearchEngine:
             pairs = sorted(zip(scores, candidates), key=lambda item: item[0], reverse=True)
             fused = [row for _, row in pairs]
             reranked = True
-            scored = [self._match(row, score) for score, row in pairs]
+            boost = self.config.search.path_boost
+            heading_boost = self.config.search.heading_boost
+            prior = self.config.search.rrf_prior
+            scored = [
+                self._match(
+                    row,
+                    score
+                    + boost * self._path_overlap(query, row["rel"])
+                    + heading_boost * self._path_overlap(query, row.get("heading", ""))
+                    + prior * rrf_strength.get(row["node_id"], 0.0) / max_rrf,
+                )
+                for score, row in pairs
+            ]
+            scored.sort(key=lambda match: match["score"], reverse=True)
         else:
             scored = [self._match(row, 1.0 / (self.config.search.rrf_k + rank + 1)) for rank, row in enumerate(fused)]
 
-        matches = scored[:limit]
+        matches = self._diversify(scored, limit, self.config.search.per_doc)
         budget = self.config.search.payload_bytes - 256
         truncated = False
         encoded = json.dumps({"query": query, "matches": matches}, ensure_ascii=False).encode("utf-8")

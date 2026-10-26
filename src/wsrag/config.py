@@ -72,6 +72,10 @@ class Search:
     rrf_k: int = 60
     limit: int = 8
     payload_bytes: int = 18000
+    per_doc: int = 1
+    path_boost: float = 1.5
+    heading_boost: float = 2.0
+    rrf_prior: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -229,8 +233,12 @@ def load_config(path: str | os.PathLike[str] | None = None) -> Config:
         rrf_k=int(search_raw.get("rrf_k", Search.rrf_k)),
         limit=int(search_raw.get("limit", Search.limit)),
         payload_bytes=int(search_raw.get("payload_bytes", Search.payload_bytes)),
+        per_doc=int(search_raw.get("per_doc", Search.per_doc)),
+        path_boost=float(search_raw.get("path_boost", Search.path_boost)),
+        heading_boost=float(search_raw.get("heading_boost", Search.heading_boost)),
+        rrf_prior=float(search_raw.get("rrf_prior", Search.rrf_prior)),
     )
-    if min(search.dense_k, search.fts_k, search.rrf_k, search.limit, search.payload_bytes) <= 0:
+    if min(search.dense_k, search.fts_k, search.rrf_k, search.limit, search.payload_bytes, search.per_doc) <= 0 or search.path_boost < 0 or search.heading_boost < 0 or search.rrf_prior < 0:
         raise ConfigError("search values must be positive")
 
     return Config(

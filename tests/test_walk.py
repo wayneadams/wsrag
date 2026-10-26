@@ -21,7 +21,7 @@ def _config(root: Path) -> Config:
             max_file_mb=1,
             keep_dotdirs=(".agents",),
             universal_excludes=("**/node_modules/**",),
-            excludes={"t": ("project/experiments/**", "eval/**")},
+            excludes={"t": ("project/experiments/**", "eval/**", "skip.md")},
         ),
         include=Include(),
         chunking=Chunking(),
@@ -46,6 +46,7 @@ def test_scan_admits_and_prunes(tmp_path: Path):
     _write(tmp_path, "project/experiments/e.md", "# experiment")
     _write(tmp_path, "project/keep/f.txt", "text")
     _write(tmp_path, "eval/q.md", "# question")
+    _write(tmp_path, "skip.md", "# skip")
 
     result = scan(_config(tmp_path))
     assert len(result.roots) == 1
@@ -63,10 +64,11 @@ def test_scan_admits_and_prunes(tmp_path: Path):
     assert root.skipped["binary"] == 1
     assert root.skipped["oversize"] == 1
     assert root.skipped["dotdir"] == 1
-    assert root.skipped["rule"] == 3
+    assert root.skipped["rule"] == 4
     assert root.rule_hits["**/node_modules/**"] == 1
     assert root.rule_hits["project/experiments/**"] == 1
     assert root.rule_hits["eval/**"] == 1
+    assert root.rule_hits["skip.md"] == 1
 
 
 def test_categories_and_bytes(tmp_path: Path):

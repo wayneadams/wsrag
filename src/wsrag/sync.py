@@ -252,8 +252,8 @@ def run_sync(config: Config, hits: list[FileHit], embedder, rebuild: bool = Fals
             if (
                 old is not None
                 and old["content_hash"] == content_hash
-                and old["status"] == "indexed"
-                and int(old["chunks"]) > 0
+                and old["status"] in ("indexed", "empty")
+                and (old["status"] == "empty" or int(old["chunks"]) > 0)
             ):
                 stats.unchanged += 1
                 continue

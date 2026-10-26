@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from .config import ConfigError, load_config
@@ -190,8 +190,8 @@ def cmd_compact(config) -> int:
             continue
         table = db.open_table(name)
         before = table.count_rows()
-        table.optimize()
-        print(f"{name:12} {before:,} rows compacted")
+        table.optimize(cleanup_older_than=timedelta(0), delete_unverified=True)
+        print(f"{name:12} {before:,} rows compacted and old versions removed")
     return 0
 
 

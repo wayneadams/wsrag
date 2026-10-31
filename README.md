@@ -74,7 +74,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1
 powershell -ExecutionPolicy Bypass -File scripts\remove-task.ps1
 ```
 
-The task runs `scripts\sync.cmd` every 15 minutes. An idle cycle walks and hashes the corpus without embedding anything; a cycle with changes embeds only those documents and rebuilds the full-text index. Expect up to 15 minutes of lag between saving a file and finding it through search. A `sync.lock` in the index directory prevents concurrent runs, and the task is set to ignore a new start while one is running; a stale lock whose PID is gone is removed automatically. Document rows are merged every 200 files, so an interrupted sync resumes instead of restarting.
+The task runs `scripts\sync.cmd` every 15 minutes in a non-interactive background session, without opening a console window. It uses S4U logon for the installing account, so it can run while that account is logged out and does not store its password. An idle cycle walks and hashes the corpus without embedding anything; a cycle with changes embeds only those documents and rebuilds the full-text index. Expect up to 15 minutes of lag between saving a file and finding it through search. A `sync.lock` in the index directory prevents concurrent runs, and the task is set to ignore a new start while one is running; a stale lock whose PID is gone is removed automatically. Document rows are merged every 200 files, so an interrupted sync resumes instead of restarting.
 
 ## Configuration
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import threading
 from pathlib import Path
@@ -154,6 +155,24 @@ class Tools:
         payload["preview"] = text[:max_bytes]
         return payload
 
+    def _latest_sync(self) -> dict:
+        result = {"latest_sync": None, "latest_sync_log": None, "sync_log_error": None}
+        try:
+            log = max(
+                self.config.storage.logs.glob("sync-*.json"),
+                key=lambda path: (path.stat().st_mtime_ns, path.name),
+                default=None,
+            )
+            if log is not None:
+                result["latest_sync_log"] = str(log)
+                summary = json.loads(log.read_text(encoding="utf-8"))
+                if not isinstance(summary, dict) or not summary.get("generated_at"):
+                    raise ValueError("sync log must contain an object with generated_at")
+                result["latest_sync"] = summary
+        except (OSError, ValueError) as exc:
+            result["sync_log_error"] = str(exc)
+        return result
+
     def stats(self) -> dict:
         self._refresh()
         counts = self.store.counts()
@@ -171,6 +190,7 @@ class Tools:
             "index_path": str(self.config.storage.index),
             "index_bytes": size,
             "roots": [{"name": root.name, "path": str(root.path)} for root in self.config.roots],
+            **self._latest_sync(),
         }
 
 
@@ -207,7 +227,29 @@ def rag_search(
     path_prefix: str | None = None,
     rerank: bool = True,
 ) -> dict:
-    """Search the local index with hybrid semantic and keyword retrieval."""
+    """Find relevant passages in indexed local files using combined semantic
+    and keyword search. Use this first when you know a topic, question,
+    symbol, or phrase but do not know which file contains the answer.
+
+    Write a focused query with relevant names and technical terms.
+    Optional filters narrow the search:
+    - scope: an exact configured root name; use rag_stats to discover roots.
+    - kind: a document category, such as markdown, html, notebooks, source,
+      pdf, or office.
+    - path_prefix: a root-relative file or directory path using forward
+      slashes, not a glob or an absolute path. Matches that exact path
+      and paths beneath it.
+    - limit: maximum passage results, default 8, clamped to 1–50.
+    - rerank: request relevance reranking; defaults to true.
+
+    Results are ranked passages, not an exhaustive list of matching files
+    or complete documents. Check the response's truncation indicator.
+    Use a returned absolute path with rag_get_document for a live text
+    preview, or read the original locally for complete content.
+
+    Search reflects the indexed snapshot, not necessarily current disk
+    content. No results does not prove a file or passage does not exist.
+    """
     return get_tools().search(query, limit, scope, kind, path_prefix, rerank)
 
 
@@ -218,19 +260,80 @@ def rag_list_documents(
     limit: int = 50,
     offset: int = 0,
 ) -> dict:
-    """List indexed documents, optionally filtered by root or category."""
+    """Browse the indexed file catalog. Use this to discover indexed paths,
+    inspect document status or errors, or enumerate files within a root
+    or category. Use rag_search instead for questions about file contents.
+
+    scope filters by exact configured root name; rag_stats lists roots.
+    kind filters by document category, not file extension.
+    Results are sorted by root-relative path.
+
+    Pagination: offset is a zero-based document offset, default 0.
+    limit defaults to 50 and is clamped to 1–200. The response includes
+    total, offset, and limit; advance offset by limit to request the next
+    page until the filtered total is covered.
+
+    Each entry includes relative and absolute paths, root, category,
+    status, chunk count, size, modification time, and any cataloged error.
+    These are indexed metadata, not a fresh filesystem scan.
+    """
     return get_tools().list_documents(scope, kind, limit, offset)
 
 
 @mcp.tool()
 def rag_get_document(path: str, max_bytes: int = 4000) -> dict:
-    """Return catalog metadata and a text preview for one indexed document."""
+    """Inspect one document's metadata and read a bounded preview from the
+    current file on disk. Use this after rag_search or rag_list_documents
+    when a passage alone is insufficient.
+
+    Prefer the returned absolute path, especially when multiple roots
+    may contain the same relative path. Catalog-relative paths are also
+    accepted. Paths must resolve inside a configured root.
+
+    Text previews are available for markdown, html, notebooks, and source.
+    The preview is the beginning of the original UTF-8-decoded file:
+    HTML and notebook content are not converted to readable prose.
+    Other categories return metadata and a note to open the original
+    locally, without a text preview.
+
+    max_bytes defaults to 4000 and is clamped to 100–20000. Despite its
+    name, the current implementation limits decoded characters, not bytes.
+    Check truncated before treating the preview as complete. There is no
+    offset parameter; use a local file-reading tool for later sections
+    or full content.
+
+    Preview content and filesystem size/mtime are live; catalog fields
+    such as status may reflect an earlier indexing run.
+    """
     return get_tools().get_document(path, max_bytes)
 
 
 @mcp.tool()
 def rag_stats() -> dict:
-    """Return index counts, model identity, and size."""
+    """Inspect index document and chunk counts, embedding model and dimension,
+    schema version, storage size/location, and configured root names/paths.
+    Use this to discover valid scope values and inspect index configuration.
+
+    IMPORTANT: built_at is the full-build timestamp, not the latest
+    incremental-sync timestamp. An old built_at does not mean scheduled
+    updates have stopped.
+
+    latest_sync contains the newest sync log summary, selected by log file
+    modification time. generated_at is the UTC sync start time; seconds is
+    its elapsed duration. Counts include new, changed, unchanged, renamed,
+    and deleted documents, chunks_added, chunks_deleted, and failed.
+    Inspect failed and errors before treating that run as fully successful.
+    A sync with no changes still confirms that a scan/sync ran.
+
+    latest_sync_log identifies the source log. latest_sync is null when no
+    log is available or the newest log cannot be read. sync_log_error
+    explains read/parse failures; it is null otherwise. An unreadable newest
+    log is not silently replaced with an older successful run.
+
+    These logs describe completed sync calls, not scheduler health or an
+    in-progress run. Calling this tool does not trigger a scan, sync, or
+    rebuild.
+    """
     return get_tools().stats()
 
 

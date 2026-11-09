@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import sys
 from pathlib import Path
@@ -74,6 +75,49 @@ def test_tools_search_list_get_stats(tmp_path: Path):
     assert stats["documents"] == 2
     assert stats["chunks"] >= 2
     assert stats["model_id"] == "fake-embedder"
+    assert stats["latest_sync"] is None
+    assert stats["latest_sync_log"] is None
+    assert stats["sync_log_error"] is None
+
+
+def test_stats_reports_latest_sync_log(tmp_path: Path):
+    tools = _tools(tmp_path)
+    logs = tools.config.storage.logs
+    logs.mkdir(parents=True, exist_ok=True)
+    older = logs / "sync-20261101-014800.json"
+    older.write_text(json.dumps({"generated_at": "2026-11-01T08:48:00+00:00"}), encoding="utf-8")
+    # The local filename can sort earlier across a daylight-saving transition.
+    latest = logs / "sync-20261101-010300.json"
+    summary = {
+        "generated_at": "2026-11-01T09:03:00+00:00",
+        "new": 2, "changed": 1, "unchanged": 10, "renamed": 0,
+        "deleted": 1, "failed": 1, "chunks_added": 39,
+        "chunks_deleted": 2, "seconds": 26.08,
+        "errors": [{"path": "bad.pdf", "error": "parse failed"}],
+    }
+    latest.write_text(json.dumps(summary), encoding="utf-8")
+    os.utime(older, (1000, 1000))
+    os.utime(latest, (2000, 2000))
+
+    stats = tools.stats()
+    assert stats["latest_sync"] == summary
+    assert stats["latest_sync_log"] == str(latest)
+    assert stats["sync_log_error"] is None
+
+
+@pytest.mark.parametrize("content", ["{", "[]", "{}"])
+def test_stats_reports_invalid_sync_log(tmp_path: Path, content: str):
+    tools = _tools(tmp_path)
+    logs = tools.config.storage.logs
+    logs.mkdir(parents=True, exist_ok=True)
+    log = logs / "sync-20261108-214839.json"
+    log.write_text(content, encoding="utf-8")
+
+    stats = tools.stats()
+    assert stats["documents"] == 2
+    assert stats["latest_sync"] is None
+    assert stats["latest_sync_log"] == str(log)
+    assert stats["sync_log_error"]
 
 
 def test_get_document_rejects_outside_paths(tmp_path: Path):

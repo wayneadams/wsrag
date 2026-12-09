@@ -58,4 +58,4 @@ search:
   per_doc: 1
   path_boost: 3.0
   heading_boost: 0.0
-  rrf_prior: 1.0
+  rrf_prior: 32.0

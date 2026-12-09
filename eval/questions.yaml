@@ -1,6 +1,17 @@
-# Frozen evaluation set over the Python PEPs (python/peps@8cc5cd3069e7ee7c709a993379d3b46e941f830a).
-# Each entry names the expected file and a phrase that must appear in the retrieved text.
-# Do not edit after a run without recording the change; the set is the quality gate.
+# Development set over the Python PEPs (python/peps@8cc5cd3069e7ee7c709a993379d3b46e941f830a).
+# Each entry names the expected file, or a list of files that each answer the question, and a phrase
+# that must appear in the retrieved text. Do not edit after a run without recording the change here.
+#
+# This set was scored once without tuning, and its misses were then examined, so it is now the
+# development set for tuning. eval/heldout.yaml is the held-out set.
+#
+# Changes after the first scoring (2026-12-09):
+# - p05: also accept pep-0622.rst and pep-0636.rst. PEP 622 is the original pattern matching
+#   proposal and PEP 636 is its tutorial; both explain the wildcard catch-all.
+# - p44: reworded. "How can subinterpreters run truly in parallel within one process?" fits
+#   PEP 554 and PEP 734 as well as the labelled PEP 684. The new wording asks about the lock.
+# - p48: also accept pep-0333.rst, WSGI v1.0, which defines the same interface as PEP 3333.
+# - p49: also accept pep-0248.rst, DB-API v1.0, which also defines connection and cursor objects.
 
 - id: p01
   question: How long may a line of standard library code be?
@@ -20,7 +31,7 @@
   phrase: ":="
 - id: p05
   question: How does a match statement's catch-all case work?
-  rel: pep-0634.rst
+  rel: [pep-0634.rst, pep-0622.rst, pep-0636.rst]
   phrase: wildcard
 - id: p06
   question: What string prefix evaluates embedded expressions at runtime?
@@ -175,7 +186,7 @@
   rel: pep-0683.rst
   phrase: immortal
 - id: p44
-  question: How can subinterpreters run truly in parallel within one process?
+  question: How can each subinterpreter get its own lock instead of sharing one for the whole process?
   rel: pep-0684.rst
   phrase: per-interpreter GIL
 - id: p45
@@ -192,11 +203,11 @@
   phrase: Informational
 - id: p48
   question: What interface connects web servers to Python web applications and frameworks?
-  rel: pep-3333.rst
+  rel: [pep-3333.rst, pep-0333.rst]
   phrase: WSGI
 - id: p49
   question: Which specification defines connection and cursor objects for database drivers?
-  rel: pep-0249.rst
+  rel: [pep-0249.rst, pep-0248.rst]
   phrase: cursor
 - id: p50
   question: How does CPython choose between one, two, or four bytes per character when storing text?

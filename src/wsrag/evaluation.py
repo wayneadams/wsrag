@@ -59,10 +59,12 @@ def evaluate(engine, questions: list[dict], limit: int = 5, rerank: bool | None 
     for item in questions:
         result = engine.search(item["question"], limit=limit, rerank=rerank)
         expected_root = item.get("root")
+        # rel names one file, or a list of files that each answer the question.
+        accepted = {item["rel"]} if isinstance(item["rel"], str) else set(item["rel"])
         path_rank = 0
         phrase_rank = 0
         for rank, match in enumerate(result.matches, start=1):
-            matches_path = match["rel"] == item["rel"] and (
+            matches_path = match["rel"] in accepted and (
                 not expected_root or match["root"] == expected_root
             )
             if not matches_path:

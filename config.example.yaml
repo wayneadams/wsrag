@@ -1,0 +1,82 @@
+# Copy to ~/rag-state/config.yaml, or point RAG_CONFIG or --config at your copy.
+# Paths accept ~ and are resolved to absolute paths.
+roots:
+  - name: workspace
+    path: ~/workspace
+
+storage:
+  index: ~/rag-state/index
+  models: ~/rag-state/models
+  logs: ~/rag-state/logs
+
+# Optional. Without it, `wsrag eval` uses eval/questions.yaml from this repository.
+# eval:
+#   questions: ~/rag-state/eval/questions.yaml
+
+scan:
+  max_file_mb: 100
+  keep_dotdirs:
+    - .agents
+  universal_excludes:
+    - "**/node_modules/**"
+    - "**/site-packages/**"
+    - "**/__pycache__/**"
+    - "**/venv/**"
+    - "**/obj/**"
+    - "**/bin/**"
+    - "**/dist/**"
+    - "**/build/**"
+    - "**/target/**"
+    - "**/.next/**"
+    - "**/.cache/**"
+    - "**/logs/**"
+    - "**/scratch/**"
+    - "**/_outputs/**"
+    - "**/outputs/**"
+    - "**/artifacts/**"
+    - "**/checkpoints/**"
+    - "**/cache/**"
+  # Per-root exclusions, relative to the root. Keep the benchmark out of its own corpus.
+  excludes:
+    workspace:
+      - "rag-src/eval/**"
+      - "_backups/**"
+
+include:
+  markdown: true
+  html: true
+  notebooks: true
+  pdf: true
+  office: true
+  source: true
+  structured_data: false
+  secrets: false
+
+chunking:
+  tokens: 512
+  overlap: 64
+  html_tokens: 700
+  notebook_cell_tokens: 1200
+  code_tokens: 900
+
+embedding:
+  model: jinaai/jina-embeddings-v2-base-en
+  dim: 768
+  batch: 32
+  threads: 8
+
+rerank:
+  enabled: true
+  model: BAAI/bge-reranker-base
+  candidates: 50
+
+search:
+  dense_k: 300
+  fts_k: 300
+  rrf_k: 60
+  limit: 8
+  payload_bytes: 18000
+  per_doc: 1
+  path_boost: 3.0
+  heading_boost: 0.0
+  rrf_prior: 1.0

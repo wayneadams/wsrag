@@ -7,7 +7,7 @@ from typing import Any
 
 import yaml
 
-DEFAULT_CONFIG = Path(r"C:\Users\Administrator\rag-state\config.yaml")
+DEFAULT_CONFIG = Path.home() / "rag-state" / "config.yaml"
 
 
 class ConfigError(RuntimeError):
@@ -97,6 +97,7 @@ class Config:
     search: Search
     storage: Storage
     raw: dict[str, Any]
+    questions: Path | None = None
 
 
 def _path(value: Any, field: str) -> Path:
@@ -118,7 +119,7 @@ def load_config(path: str | os.PathLike[str] | None = None) -> Config:
     if not resolved.is_file():
         raise ConfigError(
             f"config not found: {resolved}\n"
-            "Copy config.example.yaml from rag-src to rag-state\\config.yaml, "
+            "Copy config.example.yaml to ~/rag-state/config.yaml, "
             "or set RAG_CONFIG."
         )
     data = yaml.safe_load(resolved.read_text(encoding="utf-8"))
@@ -241,6 +242,11 @@ def load_config(path: str | os.PathLike[str] | None = None) -> Config:
     if min(search.dense_k, search.fts_k, search.rrf_k, search.limit, search.payload_bytes, search.per_doc) <= 0 or search.path_boost < 0 or search.heading_boost < 0 or search.rrf_prior < 0:
         raise ConfigError("search values must be positive")
 
+    eval_raw = data.get("eval") or {}
+    if not isinstance(eval_raw, dict):
+        raise ConfigError("eval must be a mapping")
+    questions = _path(eval_raw["questions"], "eval.questions") if "questions" in eval_raw else None
+
     return Config(
         path=resolved,
         roots=tuple(roots),
@@ -251,5 +257,6 @@ def load_config(path: str | os.PathLike[str] | None = None) -> Config:
         rerank=rerank,
         search=search,
         storage=storage,
+        questions=questions,
         raw=data,
     )

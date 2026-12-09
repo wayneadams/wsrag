@@ -328,7 +328,7 @@ def main(argv: list[str] | None = None) -> int:
             threads=config.embedding.threads,
         )
         engine = SearchEngine(config, embedder)
-        questions = load_questions(args.questions)
+        questions = load_questions(args.questions or config.questions)
         result = evaluate(
             engine,
             questions,

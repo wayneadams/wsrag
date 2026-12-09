@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-$action = New-ScheduledTaskAction -Execute "C:\Users\Administrator\workspace\rag-src\scripts\sync.cmd"
+$action = New-ScheduledTaskAction -Execute (Join-Path $PSScriptRoot "sync.cmd")
 # S4U runs in a non-interactive session without storing the account password.
 $principal = New-ScheduledTaskPrincipal `
     -UserId ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) `

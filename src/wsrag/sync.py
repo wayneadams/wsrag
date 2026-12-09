@@ -22,6 +22,9 @@ CHUNK_FIELDS = {
 }
 
 
+GROUP_CHUNKS = 1024
+
+
 class SyncBusy(RuntimeError):
     pass
 
@@ -246,6 +249,61 @@ def run_sync(config: Config, hits: list[FileHit], embedder, rebuild: bool = Fals
             stats.deleted += 1
 
         pending_docs: list[dict] = []
+        group: list[tuple[str, FileHit, str, float, dict | None, list]] = []
+        group_chunks = 0
+        next_progress = 500
+
+        def error_row(hit: FileHit, old: dict | None, content_hash: str, mtime: float, message: str) -> dict:
+            return _doc_row(
+                hit,
+                old["content_hash"] if old else content_hash,
+                old["mtime"] if old else mtime,
+                "error",
+                int(old["chunks"]) if old else 0,
+                message,
+                now,
+            )
+
+        def flush_group() -> None:
+            nonlocal group_chunks, next_progress
+            texts = [embed_text(chunk) for *_, chunks in group for chunk in chunks]
+            try:
+                vectors = embedder.embed_documents(texts)
+            except Exception as exc:  # noqa: BLE001
+                message = f"embed: {type(exc).__name__}: {exc}"
+                for doc_id, hit, content_hash, mtime, old, _ in group:
+                    stats.failed += 1
+                    stats.errors.append({"path": hit.rel, "error": message})
+                    pending_docs.append(error_row(hit, old, content_hash, mtime, message))
+                group.clear()
+                group_chunks = 0
+                return
+
+            rows: list[dict] = []
+            offset = 0
+            for doc_id, hit, content_hash, mtime, old, chunks in group:
+                file_vectors = vectors[offset:offset + len(chunks)]
+                offset += len(chunks)
+                store.chunks.delete(f"doc_id = {_sql(doc_id)}")
+                rows.extend(_chunk_rows(hit, doc_id, content_hash, chunks, file_vectors, embedder.model_id))
+                pending_docs.append(_doc_row(hit, content_hash, mtime, "indexed" if chunks else "empty", len(chunks), None, now))
+                stats.chunks_added += len(chunks)
+                if old is not None:
+                    stats.chunks_deleted += int(old.get("chunks") or 0)
+                    stats.changed += 1
+                else:
+                    stats.new += 1
+            store.add_chunks(rows)
+            group.clear()
+            group_chunks = 0
+            processed = stats.new + stats.changed + stats.failed
+            if processed >= next_progress:
+                print(f"progress {processed:,} files  {stats.chunks_added:,} chunks", flush=True)
+                next_progress = processed + 500
+            if len(pending_docs) >= 200:
+                _merge_docs(store, pending_docs)
+                pending_docs.clear()
+
         for doc_id in sorted((new_ids | (set(candidates) & set(existing))) - renamed_new):
             hit, content_hash, mtime = candidates[doc_id]
             old = existing.get(doc_id)
@@ -264,52 +322,17 @@ def run_sync(config: Config, hits: list[FileHit], embedder, rebuild: bool = Fals
                 stats.failed += 1
                 message = f"{type(exc).__name__}: {exc}"
                 stats.errors.append({"path": hit.rel, "error": message})
-                row = _doc_row(
-                    hit,
-                    old["content_hash"] if old else content_hash,
-                    old["mtime"] if old else mtime,
-                    "error",
-                    int(old["chunks"]) if old else 0,
-                    message,
-                    now,
-                )
-                pending_docs.append(row)
+                pending_docs.append(error_row(hit, old, content_hash, mtime, message))
                 continue
 
-            try:
-                vectors = embedder.embed_documents([embed_text(chunk) for chunk in chunks])
-            except Exception as exc:  # noqa: BLE001
-                stats.failed += 1
-                message = f"embed: {type(exc).__name__}: {exc}"
-                stats.errors.append({"path": hit.rel, "error": message})
-                row = _doc_row(
-                    hit,
-                    old["content_hash"] if old else content_hash,
-                    old["mtime"] if old else mtime,
-                    "error",
-                    int(old["chunks"]) if old else 0,
-                    message,
-                    now,
-                )
-                pending_docs.append(row)
-                continue
+            # Embed many files together so a worker pool has enough chunks to spread.
+            group.append((doc_id, hit, content_hash, mtime, old, chunks))
+            group_chunks += len(chunks)
+            if group_chunks >= GROUP_CHUNKS:
+                flush_group()
 
-            store.chunks.delete(f"doc_id = {_sql(doc_id)}")
-            store.add_chunks(_chunk_rows(hit, doc_id, content_hash, chunks, vectors, embedder.model_id))
-            pending_docs.append(_doc_row(hit, content_hash, mtime, "indexed" if chunks else "empty", len(chunks), None, now))
-            stats.chunks_added += len(chunks)
-            if old is not None:
-                stats.chunks_deleted += int(old.get("chunks") or 0)
-                stats.changed += 1
-            else:
-                stats.new += 1
-            processed = stats.new + stats.changed + stats.failed
-            if processed % 500 == 0:
-                print(f"progress {processed:,} files  {stats.chunks_added:,} chunks", flush=True)
-            if len(pending_docs) >= 200:
-                _merge_docs(store, pending_docs)
-                pending_docs.clear()
-
+        if group:
+            flush_group()
         _merge_docs(store, pending_docs)
 
         if stats.chunks_added or stats.chunks_deleted or stats.renamed:

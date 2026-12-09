@@ -56,6 +56,8 @@ class Embedding:
     dim: int = 768
     batch: int = 32
     threads: int = 64
+    workers: int = 1
+    worker_threads: int = 8
 
 
 @dataclass(frozen=True)
@@ -210,9 +212,11 @@ def load_config(path: str | os.PathLike[str] | None = None) -> Config:
         dim=int(embedding_raw.get("dim", Embedding.dim)),
         batch=int(embedding_raw.get("batch", Embedding.batch)),
         threads=int(embedding_raw.get("threads", Embedding.threads)),
+        workers=int(embedding_raw.get("workers", Embedding.workers)),
+        worker_threads=int(embedding_raw.get("worker_threads", Embedding.worker_threads)),
     )
-    if embedding.dim <= 0 or embedding.batch <= 0 or embedding.threads <= 0:
-        raise ConfigError("embedding dim, batch, and threads must be positive")
+    if min(embedding.dim, embedding.batch, embedding.threads, embedding.workers, embedding.worker_threads) <= 0:
+        raise ConfigError("embedding dim, batch, threads, workers, and worker_threads must be positive")
 
     rerank_raw = data.get("rerank") or {}
     if not isinstance(rerank_raw, dict):

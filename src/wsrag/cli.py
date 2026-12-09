@@ -368,8 +368,13 @@ def main(argv: list[str] | None = None) -> int:
             cache_dir=config.storage.models,
             batch=config.embedding.batch,
             threads=config.embedding.threads,
+            workers=config.embedding.workers,
+            worker_threads=config.embedding.worker_threads,
         )
-        sync_stats = run_sync(config, hits, embedder, rebuild=args.rebuild)
+        try:
+            sync_stats = run_sync(config, hits, embedder, rebuild=args.rebuild)
+        finally:
+            embedder.close()
         sync_log = _write_sync_log(sync_stats, config.storage.logs)
         if args.json:
             print(json.dumps({"scan": summary, "sync": sync_stats.summary()}, indent=2))

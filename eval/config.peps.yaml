@@ -1,0 +1,59 @@
+# Public benchmark: the Python PEPs, pinned to python/peps@8cc5cd3069e7ee7c709a993379d3b46e941f830a.
+# Run from the repository root. Paths are relative to it; eval/corpus and eval/state are gitignored.
+roots:
+  - name: peps
+    path: eval/corpus/peps/peps
+
+storage:
+  index: eval/state/index
+  models: eval/state/models
+  logs: eval/state/logs
+
+eval:
+  questions: eval/questions.yaml
+
+scan:
+  max_file_mb: 100
+  keep_dotdirs: []
+  universal_excludes: []
+  excludes:
+    peps: []
+
+include:
+  markdown: true
+  html: false
+  notebooks: false
+  pdf: false
+  office: false
+  source: false
+  structured_data: false
+  secrets: false
+
+chunking:
+  tokens: 512
+  overlap: 64
+  html_tokens: 700
+  notebook_cell_tokens: 1200
+  code_tokens: 900
+
+embedding:
+  model: jinaai/jina-embeddings-v2-base-en
+  dim: 768
+  batch: 32
+  threads: 64
+
+rerank:
+  enabled: true
+  model: BAAI/bge-reranker-base
+  candidates: 50
+
+search:
+  dense_k: 300
+  fts_k: 300
+  rrf_k: 60
+  limit: 8
+  payload_bytes: 18000
+  per_doc: 1
+  path_boost: 3.0
+  heading_boost: 0.0
+  rrf_prior: 1.0

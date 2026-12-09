@@ -1,0 +1,204 @@
+# Frozen evaluation set over the Python PEPs (python/peps@8cc5cd3069e7ee7c709a993379d3b46e941f830a).
+# Each entry names the expected file and a phrase that must appear in the retrieved text.
+# Do not edit after a run without recording the change; the set is the quality gate.
+
+- id: p01
+  question: How long may a line of standard library code be?
+  rel: pep-0008.rst
+  phrase: 79 characters
+- id: p02
+  question: Which aphorism prefers shallow structure over deep hierarchy?
+  rel: pep-0020.rst
+  phrase: Flat is better than nested
+- id: p03
+  question: What quoting convention should documentation strings use?
+  rel: pep-0257.rst
+  phrase: triple double quotes
+- id: p04
+  question: Which operator lets you bind a name inside an expression, like in a while condition?
+  rel: pep-0572.rst
+  phrase: ":="
+- id: p05
+  question: How does a match statement's catch-all case work?
+  rel: pep-0634.rst
+  phrase: wildcard
+- id: p06
+  question: What string prefix evaluates embedded expressions at runtime?
+  rel: pep-0498.rst
+  phrase: f-strings
+- id: p07
+  question: Which build flag produces a CPython without the global interpreter lock?
+  rel: pep-0703.rst
+  phrase: --disable-gil
+- id: p08
+  question: What file tells pip that the system package manager owns this Python environment?
+  rel: pep-0668.rst
+  phrase: EXTERNALLY-MANAGED
+- id: p09
+  question: Which key names the object that frontends call to build a wheel or sdist?
+  rel: pep-0517.rst
+  phrase: build-backend
+- id: p10
+  question: Where does a project declare what it needs installed before it can be built?
+  rel: pep-0518.rst
+  phrase: requires
+- id: p11
+  question: Which table holds a package's name, version, and dependencies in its build config file?
+  rel: pep-0621.rst
+  phrase: "[project]"
+- id: p12
+  question: How can a project reset its version ordering after changing numbering schemes?
+  rel: pep-0440.rst
+  phrase: epoch
+- id: p13
+  question: What is the file extension of the built distribution zip archive format?
+  rel: pep-0427.rst
+  phrase: .whl
+- id: p14
+  question: Which method runs when a with block finishes, even after an exception?
+  rel: pep-0343.rst
+  phrase: __exit__
+- id: p15
+  question: How does a generator hand off iteration to a subgenerator?
+  rel: pep-0380.rst
+  phrase: yield from
+- id: p16
+  question: Which keywords define native coroutines and suspend on awaitables?
+  rel: pep-0492.rst
+  phrase: async def
+- id: p17
+  question: What decorator generates init, repr, and eq methods from class field annotations?
+  rel: pep-0557.rst
+  phrase: dataclass
+- id: p18
+  question: What standard library type gives symbolic names to a set of unique constant values?
+  rel: pep-0435.rst
+  phrase: Enum
+- id: p19
+  question: Which dunder method backs the dedicated infix operator for matrix multiplication?
+  rel: pep-0465.rst
+  phrase: __matmul__
+- id: p20
+  question: How can digits in a long numeric literal be grouped for readability?
+  rel: pep-0515.rst
+  phrase: underscore
+- id: p21
+  question: How do you declare the type of a variable without assigning a value to it?
+  rel: pep-0526.rst
+  phrase: annotation
+- id: p22
+  question: How can a static type checker accept a class that merely has the right methods, without inheritance?
+  rel: pep-0544.rst
+  phrase: Protocol
+- id: p23
+  question: Why can built-in containers like list be subscripted directly in type hints?
+  rel: pep-0585.rst
+  phrase: __class_getitem__
+- id: p24
+  question: What shorter syntax replaces Union[int, str] in annotations?
+  rel: pep-0604.rst
+  phrase: int | str
+- id: p25
+  question: How can a decorator's type preserve the parameter signature of the function it wraps?
+  rel: pep-0612.rst
+  phrase: ParamSpec
+- id: p26
+  question: How can a generic class take an arbitrary number of type parameters, such as array shape dimensions?
+  rel: pep-0646.rst
+  phrase: TypeVarTuple
+- id: p27
+  question: How do you annotate a method that returns an instance of its own class?
+  rel: pep-0673.rst
+  phrase: Self
+- id: p28
+  question: What new syntax declares generic type parameters in brackets after a function or class name?
+  rel: pep-0695.rst
+  phrase: type parameter
+- id: p29
+  question: What syntax applies a wrapping transformation on the line above a function definition?
+  rel: pep-0318.rst
+  phrase: decorator
+- id: p30
+  question: What lazily evaluated counterpart to list comprehensions avoids building the whole list in memory?
+  rel: pep-0289.rst
+  phrase: generator expression
+- id: p31
+  question: What is the inline syntax for choosing between two values based on a condition?
+  rel: pep-0308.rst
+  phrase: X if C else Y
+- id: p32
+  question: How does calling super with no arguments find the class it was defined in?
+  rel: pep-3135.rst
+  phrase: __class__
+- id: p33
+  question: How do you capture the remaining items when unpacking a sequence into names?
+  rel: pep-3132.rst
+  phrase: starred
+- id: p34
+  question: Can several star and double-star unpackings appear in one function call or display?
+  rel: pep-0448.rst
+  phrase: unpacking
+- id: p35
+  question: How do you make arguments that can only be passed by name, after a bare star?
+  rel: pep-3102.rst
+  phrase: keyword-only
+- id: p36
+  question: Which marker in a parameter list forbids passing the preceding parameters by name?
+  rel: pep-0570.rst
+  phrase: positional-only
+- id: p37
+  question: Which operators merge one mapping into another?
+  rel: pep-0584.rst
+  phrase: "|="
+- id: p38
+  question: Which string methods strip a known leading or trailing substring?
+  rel: pep-0616.rst
+  phrase: removeprefix
+- id: p39
+  question: How do you make zip raise an error when its iterables have different lengths?
+  rel: pep-0618.rst
+  phrase: strict
+- id: p40
+  question: How do you catch several unrelated errors raised together by concurrent tasks?
+  rel: pep-0654.rst
+  phrase: except*
+- id: p41
+  question: How do tracebacks point at the exact sub-expression that failed on a line?
+  rel: pep-0657.rst
+  phrase: column
+- id: p42
+  question: How can code attach extra context text to an exception after it is raised?
+  rel: pep-0678.rst
+  phrase: add_note
+- id: p43
+  question: How does CPython keep objects like None from ever having their reference count change?
+  rel: pep-0683.rst
+  phrase: immortal
+- id: p44
+  question: How can subinterpreters run truly in parallel within one process?
+  rel: pep-0684.rst
+  phrase: per-interpreter GIL
+- id: p45
+  question: Which outdated standard library modules were scheduled for removal?
+  rel: pep-0594.rst
+  phrase: dead batteries
+- id: p46
+  question: How many people sit on the body that governs the Python language after Guido stepped down?
+  rel: pep-0013.rst
+  phrase: 5-person committee
+- id: p47
+  question: What are the three kinds of Python Enhancement Proposal?
+  rel: pep-0001.rst
+  phrase: Informational
+- id: p48
+  question: What interface connects web servers to Python web applications and frameworks?
+  rel: pep-3333.rst
+  phrase: WSGI
+- id: p49
+  question: Which specification defines connection and cursor objects for database drivers?
+  rel: pep-0249.rst
+  phrase: cursor
+- id: p50
+  question: How does CPython choose between one, two, or four bytes per character when storing text?
+  rel: pep-0393.rst
+  phrase: maximum character

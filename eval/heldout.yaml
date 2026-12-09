@@ -1,0 +1,205 @@
+# Held-out evaluation set over the Python PEPs (python/peps@8cc5cd3069e7ee7c709a993379d3b46e941f830a).
+# Written after eval/questions.yaml became the development set. No question here names a PEP that the
+# development set uses. Each entry names the expected file and a phrase that must appear in the
+# retrieved text. Scored once, after tuning on the development set had finished; see README.md.
+
+- id: h01
+  question: What bracketed syntax builds a list from a for clause with an optional filter?
+  rel: pep-0202.rst
+  phrase: list comprehension
+- id: h02
+  question: Which protocol lets a for loop ask a container for an object that hands out its items one at a time?
+  rel: pep-0234.rst
+  phrase: __iter__
+- id: h03
+  question: Which operator keeps the truncating behaviour once the slash returns a true quotient?
+  rel: pep-0238.rst
+  phrase: "//"
+- id: h04
+  question: How does a source file say which character set its bytes are written in?
+  rel: pep-0263.rst
+  phrase: "coding:"
+- id: h05
+  question: What curly-brace syntax builds a mapping from an iterable in a single expression?
+  rel: pep-0274.rst
+  phrase: dict comprehension
+- id: h06
+  question: Which standard module routes leveled diagnostic messages to configurable handlers?
+  rel: pep-0282.rst
+  phrase: Logger
+- id: h07
+  question: How can custom objects take part in finding and loading modules during an import?
+  rel: pep-0302.rst
+  phrase: loader
+- id: h08
+  question: Which module reads and writes spreadsheet-style delimited files with named dialects?
+  rel: pep-0305.rst
+  phrase: dialect
+- id: h09
+  question: How do you freeze some of a callable's arguments to get a new callable?
+  rel: pep-0309.rst
+  phrase: partial
+- id: h10
+  question: How do you import a sibling module using leading dots?
+  rel: pep-0328.rst
+  phrase: relative import
+- id: h11
+  question: Which interpreter switch runs a module found on the import path as the main program?
+  rel: pep-0338.rst
+  phrase: "-m"
+- id: h12
+  question: How can a caller push a value back into a paused generator?
+  rel: pep-0342.rst
+  phrase: send
+- id: h13
+  question: Which root class sits above Exception so that catching Exception does not swallow keyboard interrupts?
+  rel: pep-0352.rst
+  phrase: BaseException
+- id: h14
+  question: How do you make a format specification insert commas between groups of digits?
+  rel: pep-0378.rst
+  phrase: thousands separator
+- id: h15
+  question: Which command-line parsing module was added to replace optparse?
+  rel: pep-0389.rst
+  phrase: argparse
+- id: h16
+  question: What built-in mechanism creates isolated environments with their own site directory?
+  rel: pep-0405.rst
+  phrase: pyvenv.cfg
+- id: h17
+  question: How do you hide the original exception when raising a new one inside an except block?
+  rel: pep-0409.rst
+  phrase: from None
+- id: h18
+  question: Which clock never goes backwards when someone changes the system time?
+  rel: pep-0418.rst
+  phrase: monotonic
+- id: h19
+  question: How can one package be split across several directories that have no init file?
+  rel: pep-0420.rst
+  phrase: namespace package
+- id: h20
+  question: Which module represents filesystem locations as objects instead of plain strings?
+  rel: pep-0428.rst
+  phrase: PurePath
+- id: h21
+  question: How can one function choose an implementation based on the type of its first argument?
+  rel: pep-0443.rst
+  phrase: singledispatch
+- id: h22
+  question: How does a fresh interpreter installation bootstrap the package installer?
+  rel: pep-0453.rst
+  phrase: ensurepip
+- id: h23
+  question: Can binary strings use percent-style interpolation?
+  rel: pep-0461.rst
+  phrase: "%b"
+- id: h24
+  question: What faster directory listing returns entries that already know whether they are files or folders?
+  rel: pep-0471.rst
+  phrase: scandir
+- id: h25
+  question: What should a system call do when a signal interrupts it?
+  rel: pep-0475.rst
+  phrase: EINTR
+- id: h26
+  question: What happens now when the exception that ends iteration escapes from a generator's body?
+  rel: pep-0479.rst
+  phrase: RuntimeError
+- id: h27
+  question: Where can type information go for modules you cannot edit, such as C extensions?
+  rel: pep-0484.rst
+  phrase: stub files
+- id: h28
+  question: How do you test whether two floating point numbers are approximately equal?
+  rel: pep-0485.rst
+  phrase: isclose
+- id: h29
+  question: Which hook lets a base class customize its subclasses without writing a metaclass?
+  rel: pep-0487.rst
+  phrase: __init_subclass__
+- id: h30
+  question: How does a local time tell apart the two occurrences of a repeated hour when clocks fall back?
+  rel: pep-0495.rst
+  phrase: fold
+- id: h31
+  question: Which module should generate password-reset tokens instead of the pseudo-random generator?
+  rel: pep-0506.rst
+  phrase: secrets
+- id: h32
+  question: How does a requirement apply only on certain platforms or interpreter versions?
+  rel: pep-0508.rst
+  phrase: environment marker
+- id: h33
+  question: Which protocol lets path objects be passed to functions that expect file system paths?
+  rel: pep-0519.rst
+  phrase: __fspath__
+- id: h34
+  question: Can a coroutine function also produce a stream of values with yield?
+  rel: pep-0525.rst
+  phrase: asynchronous generator
+- id: h35
+  question: Which runtime mode ignores the locale and always uses one Unicode encoding for files and standard streams?
+  rel: pep-0540.rst
+  phrase: UTF-8 Mode
+- id: h36
+  question: Which built-in function drops into the debugger, and how can an environment variable change which debugger it calls?
+  rel: pep-0553.rst
+  phrase: PYTHONBREAKPOINT
+- id: h37
+  question: How can a module supply attributes lazily or warn when a deprecated name is accessed?
+  rel: pep-0562.rst
+  phrase: __getattr__
+- id: h38
+  question: How can annotations be kept as strings instead of evaluated when a function is defined?
+  rel: pep-0563.rst
+  phrase: from __future__ import annotations
+- id: h39
+  question: How do concurrent async tasks each keep their own copy of state that thread-locals used to hold?
+  rel: pep-0567.rst
+  phrase: ContextVar
+- id: h40
+  question: How do you type a dictionary with a fixed set of string keys and a type for each value?
+  rel: pep-0589.rst
+  phrase: TypedDict
+- id: h41
+  question: How do you attach arbitrary metadata to a type hint?
+  rel: pep-0593.rst
+  phrase: Annotated
+- id: h42
+  question: How can developers find calls to open that rely on the locale's default text encoding?
+  rel: pep-0597.rst
+  phrase: EncodingWarning
+- id: h43
+  question: Which module brings the IANA time zone database into the standard library?
+  rel: pep-0615.rst
+  phrase: zoneinfo
+- id: h44
+  question: How can a user-defined boolean function narrow a variable's type in the calling branch?
+  rel: pep-0647.rst
+  phrase: TypeGuard
+- id: h45
+  question: Which standard library module parses the configuration format used by pyproject files?
+  rel: pep-0680.rst
+  phrase: tomllib
+- id: h46
+  question: How does a method declare that it is meant to replace one in a base class, so a checker flags typos?
+  rel: pep-0698.rst
+  phrase: "@override"
+- id: h47
+  question: How does a single-file script declare its dependencies inside a comment block?
+  rel: pep-0723.rst
+  phrase: "# /// script"
+- id: h48
+  question: How does a nested function rebind a variable that belongs to its enclosing function?
+  rel: pep-3104.rst
+  phrase: nonlocal
+- id: h49
+  question: How can a class be declared a virtual subclass of an abstract base without inheriting from it?
+  rel: pep-3119.rst
+  phrase: register
+- id: h50
+  question: Where can a project list development-only requirements, such as test or lint tools, without publishing them?
+  rel: pep-0735.rst
+  phrase: dependency-groups

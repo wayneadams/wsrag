@@ -6,21 +6,26 @@ It was built for one Windows workstation and runs there every day, indexing a wo
 
 ## Quality gate
 
-Retrieval changes ship only if they pass a frozen 50-question evaluation: hit@5 ≥ 0.90 and MRR ≥ 0.85. Each question names the file that should come back and a phrase that must appear in the retrieved text.
+Retrieval changes ship only if they pass a frozen 50-question evaluation: hit@5 ≥ 0.90 and MRR ≥ 0.85. Each question names the file that should come back, or a list of files that each answer it, and a phrase that must appear in the retrieved text.
 
-| Benchmark | Corpus | hit@1 | hit@5 | MRR | phrase@5 |
-|---|---|---|---|---|---|
-| Private: the author's workspace (gate set) | 18,588 documents, 183,699 chunks | 0.800 | 1.000 | 0.874 | 0.780 |
-| Public: `eval/questions.yaml` | 767 Python PEP files, 7,913 chunks | 0.520 | 0.900 | 0.659 | 0.720 |
+| Benchmark | Corpus | hit@1 | hit@5 | MRR | phrase@5 | Gate |
+|---|---|---|---|---|---|---|
+| Private: the author's workspace (gate set), 2026-12-09 | 19,300 documents, 191,712 chunks | 0.780 | 0.980 | 0.856 | 0.760 | pass |
+| Public held-out: `eval/heldout.yaml`, scored once after tuning | 767 Python PEP files, 7,913 chunks | 0.540 | 0.860 | 0.658 | 0.760 | fail |
+| Public development: `eval/questions.yaml`, after tuning and relabelling | same | 0.740 | 0.960 | 0.809 | 0.740 | fail |
+| Public development: `eval/questions.yaml`, first untuned run | same | 0.520 | 0.900 | 0.659 | 0.720 | fail |
 
-The retrieval parameters were tuned against the private set, which passes the gate. The public set was written afterwards and scored once, without retuning, to measure how the pipeline holds up on an unseen corpus. It reaches the hit@5 bar but not the MRR bar.
+The retrieval parameters were tuned against the private set, which passes the gate. The first public set was then scored without retuning and missed the MRR bar. Its misses were examined, which made it a development set, so a second set of 50 questions over 50 other PEPs was written before any tuning and scored once at the end.
 
-The public questions are paraphrased so that most share few words with their answer, and the PEPs share most of their vocabulary. The misses fall into two groups:
+**The tuning did not transfer.** The held-out MRR of 0.658 matches the untuned development score, so the development gain came from the relabelling and from fitting the development questions, not from a better retriever. The PEP benchmark still fails the gate on both sets.
 
-- **Ambiguous labels.** Some questions have more than one fair answer. "How can subinterpreters run truly in parallel?" returns PEP 554 and PEP 734 ahead of the labelled PEP 684, and the build-requirements question returns PEP 516, a competing proposal to the labelled PEP 518.
-- **Real misses.** PEP 257 is not in the top five for docstring quoting, PEP 621 is missed for the `[project]` table, and PEP 678 is missed for `add_note`. Short, specific identifiers buried in long documents lose to longer documents with broader overlap.
+What was tried on the development set, one change at a time:
 
-A fix should be tuned on a development split and confirmed on held-out questions, not tuned against this set.
+- **Fusion prior: kept, in `eval/config.peps.yaml` only.** On the PEPs the cross-encoder ranks worse than the fused dense and full-text order: MRR 0.659 against 0.715 for fusion order alone. PEP chunks average 584 tokens and `bge-reranker-base` truncates at 512, so it often scores a cut-off chunk. Raising `rrf_prior` from 1 to 32 moved PEP 257, 518, 621, and 678 into the top five, on a plateau from 24 to 64. The private config keeps 1.0.
+- **Rerank pool size: no change.** Pools from 20 to 200 moved one or two questions in each direction. Per-leg fusion weights and RRF k behaved the same way.
+- **Identifier-aware full-text matching: not built.** The full-text index splits `add_note` into `add` and `note`, which already finds PEP 678, while `[project]` becomes `project` and `except*` becomes `except`. Those identifiers are lost, but no question names them: the misses are paraphrases such as "attach extra context text to an exception", so tokenization cannot reach them.
+- **Document title before each chunk when embedding: rejected.** Every PEP has a title, and its chunks otherwise carry no heading, because the reader only recognises `#` headings. With the title prepended, dev MRR at prior 32 fell from 0.820 to 0.794 on the 49 questions both runs shared, and the real misses kept their ranks.
+- **Relabelling.** Four development questions had more than one fair answer. Three now accept the companion PEP, and one was reworded; the header of `eval/questions.yaml` records each change.
 
 Reproduce the public result:
 
@@ -30,11 +35,14 @@ git -C eval\corpus\peps checkout 8cc5cd3069e7ee7c709a993379d3b46e941f830a
 uv sync
 uv run wsrag sync --config eval\config.peps.yaml
 uv run wsrag eval --config eval\config.peps.yaml
+uv run wsrag eval --config eval\config.peps.yaml --questions eval\heldout.yaml
 ```
+
+The PEP build embeds with eight worker processes of eight threads each (`embedding.workers` and `embedding.worker_threads`). On a 64-core machine one ONNX session scales poorly past eight threads: one 64-thread session embeds about 4.4 chunks per second, and eight workers about 9.6, so the PEP index builds in about 16 minutes instead of about 28. The default of one worker keeps the single-session path.
 
 ## Retrieval
 
-Each search runs a dense leg and a full-text leg, fuses them with reciprocal-rank fusion (k = 60), reranks the top 50 with a cross-encoder, and returns one chunk per document. Scores combine the reranker, a filename-token prior (3.0), an RRF prior (1.0), and no heading prior. Results are trimmed to an 18 KB payload budget so they fit in an agent's context.
+Each search runs a dense leg and a full-text leg, fuses them with reciprocal-rank fusion (k = 60), reranks the top 50 with a cross-encoder, and returns one chunk per document. Scores combine the reranker, a filename-token prior (3.0), an RRF prior (1.0; 32 in the PEP config), and no heading prior. Results are trimmed to an 18 KB payload budget so they fit in an agent's context.
 
 - Embeddings: `jinaai/jina-embeddings-v2-base-en`, 768 dimensions, FastEmbed ONNX on CPU.
 - Reranker: `BAAI/bge-reranker-base`, top 50 candidates.
